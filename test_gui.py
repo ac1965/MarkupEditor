@@ -3,6 +3,8 @@
 画面を開けない環境（DISPLAY のない Linux など）では、全体をスキップする。
 ダイアログは差し替えるので、人の操作は要らない。
 """
+import subprocess
+import sys
 import tempfile
 import time
 import tkinter as tk
@@ -14,15 +16,23 @@ import markup_editor as m
 
 
 def _has_display():
+    """画面を開けるかどうか。別プロセスで Tk を作って確かめる。
+
+    このプロセスで使い捨ての Tk を作って壊すと、macOS の Tk 9.0 では、あとで作る
+    Tk の update() が segfault する。だから、確かめだけを子プロセスにやらせる。
+    """
     try:
-        r = tk.Tk()
-    except tk.TclError:
+        r = subprocess.run(
+            [sys.executable, "-c", "import tkinter; tkinter.Tk().destroy()"],
+            capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
         return False
-    r.destroy()
-    return True
+    return r.returncode == 0
 
 
 HAVE_DISPLAY = _has_display()
+# アプリのショートカットは、macOS では ⌘（Command）、ほかでは Ctrl
+MOD = "Command" if sys.platform == "darwin" else "Control"
 KEYSYMS = {"\n": "Return", " ": "space", "#": "numbersign", "*": "asterisk"}
 
 
@@ -35,6 +45,7 @@ def pump(root, ms=500):
 
 
 @unittest.skipUnless(HAVE_DISPLAY, "画面を開けない環境")
+@unittest.skipUnless(tk.TkVersion >= 8.6, "Tk 8.6 以上が要る（8.5 では起動時に keysym \"grave\" で止まる）")
 class GuiTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -115,7 +126,7 @@ class GuiTest(unittest.TestCase):
         app = self.app
         app.set_text("keep")
         before = app.ed.get("1.0", "end-1c")
-        app.ed.event_generate("<Control-o>")
+        app.ed.event_generate("<%s-o>" % MOD)
         self.root.update()
         self.assertIn("askopen", self.asked)
         # Tk 既定の Ctrl+O（行を開く）が効いていないこと
@@ -129,7 +140,7 @@ class GuiTest(unittest.TestCase):
         self.type_text("y")
         pump(self.root, 200)
         self.assertTrue(app.dirty)
-        app.ed.event_generate("<Control-s>")
+        app.ed.event_generate("<%s-s>" % MOD)
         self.root.update()
         self.assertEqual(app.path.read_text(encoding="utf-8"), "xy")
         self.assertFalse(app.dirty)
@@ -137,11 +148,11 @@ class GuiTest(unittest.TestCase):
     def test_ctrl_plus_minus_changes_font_size(self):
         app = self.app
         s0 = app.size
-        app.ed.event_generate("<Control-equal>")
+        app.ed.event_generate("<%s-equal>" % MOD)
         self.root.update()
         self.assertEqual(app.size, s0 + 1)
-        app.ed.event_generate("<Control-minus>")
-        app.ed.event_generate("<Control-minus>")
+        app.ed.event_generate("<%s-minus>" % MOD)
+        app.ed.event_generate("<%s-minus>" % MOD)
         self.root.update()
         self.assertEqual(app.size, s0 - 1)
 
@@ -574,7 +585,8 @@ class GuiTest(unittest.TestCase):
 
     def test_space_pages_the_preview(self):
         app = self.app
-        app.set_text("\n".join("行 %d" % i for i in range(300)))
+        # 空行で段落を分ける（改行だけだと 1 段落になり、1 画面に収まる）
+        app.set_text("\n\n".join("行 %d" % i for i in range(300)))
         app.mode_var.set("preview")
         app.set_mode()
         app.render()
@@ -592,7 +604,11 @@ class GuiTest(unittest.TestCase):
         self.assertGreater(second, first)
         app.pv.event_generate("<Control-space>")
         self.root.update()
-        self.assertAlmostEqual(app.pv.yview()[0], first, places=3)
+        # ページ送りは行の境界に丸められ、Tk の版によって戻し幅も少し違う。
+        # ぴったり同じ位置にはならないので、「2 ページ目より 1 ページ目に近い」ことを確かめる
+        back = app.pv.yview()[0]
+        self.assertLess(back, second)
+        self.assertLess(abs(back - first), (second - first) / 2)
 
     def test_edit_helpers(self):
         app = self.app

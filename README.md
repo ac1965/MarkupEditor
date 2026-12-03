@@ -23,8 +23,8 @@ Org ファイル（`.org`）も、同じ画面で編集できる。
 
 | 項目 | 内容 |
 |---|---|
-| Python | 3.8 以上。コードの構文と、使っている標準ライブラリの機能は、3.8 に収まるようにしてある（3.9 以降の機能は使っていない）。ただし、実際に動かして確かめたのは **Python 3.14** だけ。 |
-| tkinter | Python に含まれていること（Tk のバージョンは、確かめたのは **Tk 9.0** だけ）。Windows と macOS の公式配布版には入っている。Debian / Ubuntu 系は `sudo apt install python3-tk`、Fedora 系は `sudo dnf install python3-tkinter` で入る。pip では入らない。 |
+| Python | 3.8 以上。コードの構文と、使っている標準ライブラリの機能は、3.8 に収まるようにしてある（3.9 以降の機能は使っていない）。ただし、実際に動かして確かめたのは **Python 3.14**（Windows 11）と、macOS の **Python 3.12 / 3.13 / 3.14** だけ。 |
+| tkinter | Python に含まれていること（**Tk 8.6 以上**が要る。確かめたのは Tk 8.6・9.0・9.1。macOS の古い Python に付く Tk 8.5 では、起動時に `bad event type or keysym "grave"` で止まる）。Windows と macOS の公式配布版には入っている。Debian / Ubuntu 系は `sudo apt install python3-tk`、Fedora 系は `sudo dnf install python3-tkinter` で入る。pip では入らない。 |
 | OS | Windows / macOS / Linux で動く作り（OS 固有の API は使わない）。実際に動かして確かめたのは **Windows 11** だけ。 |
 | 画面 | デスクトップ環境が必要（GUI アプリ）。画面の無い環境（SSH だけで入るサーバなど）では起動できない。 |
 | 追加のもの | **なし**。外部パッケージ（`requirements.txt` は無い）、Node.js、ビルド、外部との通信は、どれも要らない。 |
